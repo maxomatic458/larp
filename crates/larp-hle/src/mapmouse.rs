@@ -202,8 +202,8 @@ fn map_stage_to_output(point: [f32; 2], stage: (u32, u32), output: (u32, u32)) -
     let ox = ((sw - sh * 16.0 / 9.0) * 0.5).max(0.0);
     let oy = ((sh - sw * 9.0 / 16.0) * 0.5).max(0.0);
     [
-        (point[0] * scale + ox) * output.0 as f32 / sw,
-        (point[1] * scale + oy) * output.1 as f32 / sh,
+        point[0].mul_add(scale, ox) * output.0 as f32 / sw,
+        point[1].mul_add(scale, oy) * output.1 as f32 / sh,
     ]
 }
 
@@ -454,7 +454,7 @@ fn clamp_drag_ray_pair(prev_norm: [f32; 2], cur_norm: [f32; 2]) -> ([f32; 2], [f
     }
     let dnx = (cur_norm[0] - prev_norm[0]).clamp(-0.8, 0.8);
     let dny = (cur_norm[1] - prev_norm[1]).clamp(-0.7, 0.7);
-    ([0.5 - 0.5 * dnx, 0.5 - 0.5 * dny], [0.5 + 0.5 * dnx, 0.5 + 0.5 * dny])
+    ([0.5f32.mul_add(-dnx, 0.5), 0.5f32.mul_add(-dny, 0.5)], [0.5f32.mul_add(dnx, 0.5), 0.5f32.mul_add(dny, 0.5)])
 }
 
 /// The world points under the drag's two cursor positions, through the

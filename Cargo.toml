@@ -60,6 +60,17 @@ manual_clamp = "allow"
 implicit_saturating_sub = "allow"
 min_max = "allow"
 undocumented_unsafe_blocks = "allow"
+too_many_arguments = "allow"
+missing_transmute_annotations = "allow"
+
+or_fun_call = "warn"
+stable_sort_primitive = "warn"
+iter_with_drain = "warn"
+suboptimal_flops = "warn"
+collection_is_never_read = "warn"
+mutex_atomic = "warn"
+# significant_drop_tightening = "warn" <- this would be useful to shorten lock times, but this would have to be checked for every case
+large_futures = "warn"
 
 [profile.dev.package."*"]
 # Dependencies (hashing, parsing) are hot paths when chewing through

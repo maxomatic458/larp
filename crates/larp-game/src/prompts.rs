@@ -358,8 +358,8 @@ fn label(keys: &[&str], glyphs: &HashMap<char, Glyph>) -> Option<Vec<Contour>> {
             reason = "a position inside one icon cell"
         )]
         let twips = |[x, y]: EmPoint| Point {
-            x: (middle + (x - (low + high) / 2.0) * scale).round() as i32,
-            y: (middle + (y - (top + bottom) / 2.0) * scale).round() as i32,
+            x: (x - (low + high) / 2.0).mul_add(scale, middle).round() as i32,
+            y: (y - (top + bottom) / 2.0).mul_add(scale, middle).round() as i32,
         };
         contours.extend(row.iter().map(|contour| contour.map(twips)));
     }

@@ -550,11 +550,10 @@ fn parse_vk(name: &str) -> Option<u8> {
             return Some(b);
         }
     }
-    if let Some(hex) = s.strip_prefix("0X") {
-        if let Ok(v) = u8::from_str_radix(hex, 16) {
+    if let Some(hex) = s.strip_prefix("0X")
+        && let Ok(v) = u8::from_str_radix(hex, 16) {
             return Some(v);
         }
-    }
     match s.as_str() {
         "MOUSE1" | "LMB" | "LEFTMOUSE" => Some(0x01),
         "MOUSE2" | "RMB" | "RIGHTMOUSE" => Some(0x02),
@@ -769,8 +768,8 @@ fn default_controls_save_path() -> PathBuf {
             return PathBuf::from(trimmed);
         }
     }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(bin) = exe.parent() {
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(bin) = exe.parent() {
             if bin
                 .file_name()
                 .is_some_and(|n| n.eq_ignore_ascii_case("bin"))
@@ -780,7 +779,6 @@ fn default_controls_save_path() -> PathBuf {
             }
             return bin.join("controls.ini");
         }
-    }
     PathBuf::from("controls.ini")
 }
 
@@ -1054,11 +1052,9 @@ fn store() -> &'static Mutex<LiveStore> {
             .get("sensitivity")
             .or_else(|| custom.get("mouse_sensitivity"))
             .and_then(|s| s.parse::<f32>().ok())
-        {
-            if v.is_finite() && v >= 0.01 {
+            && v.is_finite() && v >= 0.01 {
                 sens = v;
             }
-        }
         if let Some(v) = custom.get("invert_y") {
             invert_y = v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("on");
         }
@@ -2358,7 +2354,7 @@ pub fn handle_window_message(
             };
             if got != u32::MAX {
                 let raw = unsafe { raw.assume_init() };
-                if raw.header.dwType == RIM_TYPEMOUSE as u32 {
+                if raw.header.dwType == RIM_TYPEMOUSE {
                     let m = unsafe { raw.data.mouse };
                     if (m.usFlags & 1) == 0 {
                         // Relative motion
@@ -2436,7 +2432,7 @@ fn smooth_mouse_stick(dx: f32, dy: f32, sens: f32, invert_y: bool) -> (f32, f32)
         return (0.0, 0.0);
     }
     // Darner radial deadzone clear (0.24 floor, linear to 1.0) preserving exact angle.
-    let gain = (0.24 + 0.76 * length.min(1.0)) / length;
+    let gain = 0.76f32.mul_add(length.min(1.0), 0.24) / length;
     ((vx * gain).clamp(-1.0, 1.0), (vy * gain).clamp(-1.0, 1.0))
 }
 
@@ -2620,7 +2616,7 @@ fn drag_output(pos: (f32, f32)) -> (f32, f32) {
     if len < DRAG_REST {
         return (0.0, 0.0);
     }
-    let out = DRAG_DEAD_ZONE + (1.0 - DRAG_DEAD_ZONE) * len.min(1.0);
+    let out = (1.0 - DRAG_DEAD_ZONE).mul_add(len.min(1.0), DRAG_DEAD_ZONE);
     (pos.0 / len * out, pos.1 / len * out)
 }
 

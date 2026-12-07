@@ -95,16 +95,16 @@ impl ConvolutionState {
             let x0 = &self.ring[head];
             let h0 = &self.ir_partitions[0];
             for b in 0..HALF_BINS {
-                self.fft_buf.re[b] = x0.re[b] * h0.re[b] - x0.im[b] * h0.im[b];
-                self.fft_buf.im[b] = x0.re[b] * h0.im[b] + x0.im[b] * h0.re[b];
+                self.fft_buf.re[b] = x0.im[b].mul_add(-h0.im[b], x0.re[b] * h0.re[b]);
+                self.fft_buf.im[b] = x0.im[b].mul_add(h0.re[b], x0.re[b] * h0.im[b]);
             }
         }
         for k in 1..n {
             let x_part = &self.ring[ring_slot(head, n, k)];
             let ir_part = &self.ir_partitions[k];
             for b in 0..HALF_BINS {
-                self.fft_buf.re[b] += x_part.re[b] * ir_part.re[b] - x_part.im[b] * ir_part.im[b];
-                self.fft_buf.im[b] += x_part.re[b] * ir_part.im[b] + x_part.im[b] * ir_part.re[b];
+                self.fft_buf.re[b] += x_part.im[b].mul_add(-ir_part.im[b], x_part.re[b] * ir_part.re[b]);
+                self.fft_buf.im[b] += x_part.im[b].mul_add(ir_part.re[b], x_part.re[b] * ir_part.im[b]);
             }
         }
         self.ring_head = ring_next(head, n);
@@ -118,8 +118,8 @@ impl ConvolutionState {
         for j in 0..CFFT_HALF {
             let i0 = 2 * j;
             let i1 = i0 + 1;
-            let g0 = gain_start + gain_step * (i0 as f32);
-            let g1 = gain_start + gain_step * (i1 as f32);
+            let g0 = gain_step.mul_add(i0 as f32, gain_start);
+            let g1 = gain_step.mul_add(i1 as f32, gain_start);
             output[i0] = self.fft_buf.re[CFFT_HALF + j] * IFFT_SCALE * g0;
             output[i1] = self.fft_buf.im[CFFT_HALF + j] * IFFT_SCALE * g1;
         }

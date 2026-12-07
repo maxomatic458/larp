@@ -580,7 +580,7 @@ impl Converter {
             let t = (self.pos - i as f64) as f32;
             for c in 0..channels {
                 let (a, b) = (active[i * channels + c], active[(i + 1) * channels + c]);
-                self.output.push_back(a + (b - a) * t);
+                self.output.push_back((b - a).mul_add(t, a));
             }
             self.pos += f64::from(self.pitch);
             // No ramp: straight to the target.

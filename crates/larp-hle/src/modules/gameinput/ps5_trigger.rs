@@ -219,7 +219,7 @@ pub(super) fn encode(effect: Trigger) -> [u8; 11] {
                 let i = i as u8;
                 if i >= start {
                     *z = if i <= end {
-                        (f32::from(start_strength) + slope * f32::from(i - start)).round() as u8
+                        slope.mul_add(f32::from(i - start), f32::from(start_strength)).round() as u8
                     } else {
                         end_strength
                     };

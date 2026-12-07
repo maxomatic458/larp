@@ -1150,7 +1150,7 @@ impl Canvas {
     fn text(&mut self, x: f32, mid: f32, text: &str, font: Font, (r, g, b): Rgb) {
         let f = self.font(font);
         let wide: Vec<u16> = text.encode_utf16().collect();
-        let top = mid - font.1 as f32 * if font.0 == BODY_FACE { 0.70 } else { 0.62 };
+        let top = (font.1 as f32).mul_add(-(if font.0 == BODY_FACE { 0.70 } else { 0.62 }), mid);
         // SAFETY: our DC and font; the text is ours.
         unsafe {
             SelectObject(self.dc, f);
@@ -1214,7 +1214,7 @@ impl Canvas {
         p[2] = mix(p[2], r, a);
         if solid {
             let old = if p[3] == 0 { 255.0 } else { f32::from(p[3]) };
-            p[3] = (old + (255.0 - old) * a).round().clamp(1.0, 255.0) as u8;
+            p[3] = (255.0 - old).mul_add(a, old).round().clamp(1.0, 255.0) as u8;
         }
     }
 
@@ -1287,11 +1287,11 @@ impl Canvas {
 
     fn line(&mut self, (ax, ay): (f32, f32), (bx, by): (f32, f32), t: f32, rgb: Rgb) {
         let (dx, dy) = (bx - ax, by - ay);
-        let len2 = (dx * dx + dy * dy).max(1e-6);
+        let len2 = dy.mul_add(dy, dx * dx).max(1e-6);
         let r = t / 2.0;
         let b = (ax.min(bx) - r, ay.min(by) - r, ax.max(bx) + r, ay.max(by) + r);
         self.shape(b, rgb, 1.0, true, |px, py| {
-            let s = (((px - ax) * dx + (py - ay) * dy) / len2).clamp(0.0, 1.0);
+            let s = ((py - ay).mul_add(dy, (px - ax) * dx) / len2).clamp(0.0, 1.0);
             ((px - ax - s * dx).powi(2) + (py - ay - s * dy).powi(2)).sqrt() - r
         });
     }
@@ -1325,7 +1325,7 @@ impl Drop for Canvas {
 }
 
 fn mix(a: u8, b: u8, t: f32) -> u8 {
-    (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round().clamp(0.0, 255.0) as u8
+    (f32::from(b) - f32::from(a)).mul_add(t, f32::from(a)).round().clamp(0.0, 255.0) as u8
 }
 
 fn mix_rgb(a: Rgb, b: Rgb, t: f32) -> Rgb {
@@ -1345,10 +1345,10 @@ struct Geo {
 
 impl Geo {
     fn x(&self, v: f32) -> f32 {
-        self.ox + v * self.k
+        v.mul_add(self.k, self.ox)
     }
     fn y(&self, v: f32) -> f32 {
-        self.oy + v * self.k
+        v.mul_add(self.k, self.oy)
     }
     fn s(&self, v: f32) -> f32 {
         v * self.k
@@ -1457,7 +1457,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     }
     let mut c = Canvas::new(w, h, v.chinese)?;
     let k = (w as f32 / 1920.0).min(h as f32 / 1080.0);
-    let geo = Geo { k, ox: (w as f32 - 1920.0 * k) / 2.0, oy: (h as f32 - 1080.0 * k) / 2.0, text: v.text };
+    let geo = Geo { k, ox: 1920.0f32.mul_add(-k, w as f32) / 2.0, oy: 1080.0f32.mul_add(-k, h as f32) / 2.0, text: v.text };
     // The background: the plum gradient (darkest bottom left, lightest top right), see-through.
     {
         let alpha = (255.0 * (1.0 - f32::from(v.see) / 100.0)).round() as u8;
@@ -1491,7 +1491,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     let (key_l, key_r) = if v.pad { ("LB", "RB") } else { ("Q", "E") };
     let (room0, room1) = (geo.x(76.0), geo.x(985.0));
     let (pad_x, gap, slant, fade) = (geo.s(15.0), geo.s(6.0), geo.s(6.0), geo.s(56.0));
-    let widths: Vec<f32> = v.tabs.iter().map(|n| c.width(n, tab_font) + 2.0 * pad_x).collect();
+    let widths: Vec<f32> = v.tabs.iter().map(|n| 2.0f32.mul_add(pad_x, c.width(n, tab_font))).collect();
     let mut starts = Vec::with_capacity(widths.len());
     let mut x = 0.0;
     for wd in &widths {
@@ -1503,7 +1503,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     let shown_end = starts[v.tab] + widths[v.tab] + if v.tab + 1 < widths.len() { fade } else { 0.0 };
     let shift = (shown_end - room).max(0.0).min((row_len - room).max(0.0));
     // The strip's ground before the tabs: what hidden parts and the fade go back to.
-    let (sx0, sx1) = (0u32, ((room1 + slant * 2.0 + geo.s(400.0)) as u32).min(w));
+    let (sx0, sx1) = (0u32, ((slant.mul_add(2.0, room1) + geo.s(400.0)) as u32).min(w));
     let (sy0, sy1) = ((ty0.floor() as u32).saturating_sub(1), (ty1.ceil() as u32 + 1).min(h));
     let ground: Vec<[u8; 4]> = {
         let bits = c.px();
@@ -1551,7 +1551,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
                     let g = ground[((y - sy0) * (sx1 - sx0) + (x - sx0)) as usize];
                     let (i, k) = (((y * w + x) * 4) as usize, back.min(1.0));
                     for b in 0..3 {
-                        out[i + b] = (f32::from(out[i + b]) * (1.0 - k) + f32::from(g[b]) * k).round() as u8;
+                        out[i + b] = f32::from(g[b]).mul_add(k, f32::from(out[i + b]) * (1.0 - k)).round() as u8;
                     }
                     // GDI's letters leave the alpha at 0: the ground's is kept.
                     out[i + 3] = g[3].max(out[i + 3]);
@@ -1646,8 +1646,8 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     if total > bottom - top + 0.5 {
         let (bx0, bx1) = (geo.x(978.0), geo.x(985.0));
         let shown = (bottom - top) / total;
-        let t0 = top + (bottom - top) * (scroll / total);
-        let t1 = (t0 + (bottom - top) * shown).min(bottom);
+        let t0 = (bottom - top).mul_add(scroll / total, top);
+        let t1 = (bottom - top).mul_add(shown, t0).min(bottom);
         c.rect(bx0, geo.y(t0), bx1, geo.y(t1), WHITE, 0.3, true);
     }
 

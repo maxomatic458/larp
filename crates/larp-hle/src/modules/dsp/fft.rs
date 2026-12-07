@@ -157,8 +157,8 @@ fn butterfly_block(
         let (ar, ai) = (ur[k], ui[k]);
         let (br, bi) = (vr[k], vi[k]);
         let (cr, ci) = (wr[k], wi[k]);
-        let tr = br * cr - bi * ci;
-        let ti = br * ci + bi * cr;
+        let tr = bi.mul_add(-ci, br * cr);
+        let ti = bi.mul_add(cr, br * ci);
         ur[k] = ar + tr;
         ui[k] = ai + ti;
         vr[k] = ar - tr;
@@ -241,8 +241,8 @@ pub(super) fn r2c_unpack(src: &Spectrum, dst: &mut Spectrum, plan: &FftPlan) {
         let dr = 0.5 * (ar - br);
         let di = 0.5 * (ai + bi);
         let (tr, ti) = (plan.r2c_re[k], plan.r2c_im[k]);
-        let pr = tr * dr - ti * di;
-        let pi = tr * di + ti * dr;
+        let pr = ti.mul_add(-di, tr * dr);
+        let pi = ti.mul_add(dr, tr * di);
         dst.re[k] = er + pr;
         dst.im[k] = ei + pi;
         dst.re[nk] = er - pr;
@@ -266,8 +266,8 @@ pub(super) fn c2r_pack(buf: &mut Spectrum, plan: &FftPlan) {
         let dr = ar - br;
         let di = ai + bi;
         let (tr, ti) = (plan.r2c_re[k], plan.r2c_im[k]);
-        let pr = tr * dr + ti * di;
-        let pi = tr * di - ti * dr;
+        let pr = ti.mul_add(di, tr * dr);
+        let pi = ti.mul_add(-dr, tr * di);
         buf.re[k] = er + pr;
         buf.im[k] = ei + pi;
         buf.re[nk] = er - pr;
